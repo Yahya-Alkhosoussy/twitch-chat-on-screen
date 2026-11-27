@@ -1,3 +1,7 @@
+#python stuff
+__pycache__/
+*.json
+
 # Vscode stuff
 .vscode/
 secrets/
