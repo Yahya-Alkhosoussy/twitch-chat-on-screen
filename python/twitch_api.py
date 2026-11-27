@@ -69,6 +69,34 @@ class twitchBot:
         self.adBreakListener: Callable | None = None
         self.followListener: Callable | None = None
 
+    def set_listeners(
+        self,
+        messageListener: Callable,
+        modActionListener: Callable,
+        automodListener: Callable,
+        bitsListener: Callable,
+        subListener: Callable,
+        raidListener: Callable,
+        adBreakListener: Callable,
+        followListener: Callable
+    ):
+        self.messageListener = messageListener
+        self.modActionListener = modActionListener
+        self.automodListener = automodListener
+        self.bitsListener = bitsListener
+        self.subListener = subListener
+        self.raidListener = raidListener
+        self.adBreakListener = adBreakListener
+        self.followListener = followListener
+
+    @property
+    def are_listeners_set(self) -> bool:
+        return bool(
+            self.messageListener and self.modActionListener and 
+            self.automodListener and self.bitsListener and 
+            self.subListener and self.raidListener and 
+            self.adBreakListener and self.followListener
+        )
 
     async def setup(self):
         self.twitch = await Twitch(self.app_id, self.app_secret)
@@ -162,6 +190,7 @@ class twitchBot:
             assert self.eventsub, "Eventsub instance is None"
             assert self.user_id, "The user ID is None"
             assert self.username, "The username is None"
+            assert self.are_listeners_set == True, "The listeners are not set up!!!"
 
             self.chat.register_event(ChatEvent.READY, self.on_ready)
             self.chat.register_event(ChatEvent.MESSAGE, self.on_message)
@@ -177,9 +206,6 @@ class twitchBot:
             await self.eventsub.listen_channel_subscription_gift(self.user_id, self.on_channel_gift_sub)
             await self.eventsub.listen_channel_ad_break_begin(self.user_id, self.on_ad_break)
             await self.eventsub.listen_channel_moderate(self.user_id, self.user_id, self.on_moderation_action)
-
-        except Exception as e:
-            raise (e)
         finally:
             await self.close_bot()
 
