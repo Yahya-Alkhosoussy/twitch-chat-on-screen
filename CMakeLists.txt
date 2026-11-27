@@ -154,6 +154,10 @@ add_custom_command(TARGET twitch-chat-on-screen POST_BUILD
         "${CMAKE_CURRENT_SOURCE_DIR}/cacert.pem"
         "$<TARGET_FILE_DIR:twitch-chat-on-screen>/cacert.pem")
 
+add_custom_command(TARGET twitch-chat-on-screen POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    ${PYTHON_RUNTIME_DLLS} "$<TARGET_FILE_DIR:twitch-chat-on-screen>")
+
 if(APPLE)
     install(CODE "
         execute_process(COMMAND ditto
