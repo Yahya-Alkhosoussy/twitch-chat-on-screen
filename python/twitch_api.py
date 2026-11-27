@@ -1,11 +1,16 @@
 import json
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from twitchAPI.chat import Chat, ChatMessage, EventData
 from twitchAPI.eventsub.websocket import EventSubWebsocket
 from twitchAPI.helper import first
-from twitchAPI.oauth import UserAuthenticationStorageHelper, refresh_access_token, validate_token
+from twitchAPI.oauth import (
+    UserAuthenticationStorageHelper,
+    refresh_access_token,
+    validate_token,
+)
 from twitchAPI.object.eventsub import (
     AutomodMessageHoldEvent,
     ChannelAdBreakBeginEvent,
@@ -20,7 +25,12 @@ from twitchAPI.object.eventsub import (
     ChannelWarningSendEvent,
 )
 from twitchAPI.twitch import Twitch
-from twitchAPI.type import AuthScope, ChatEvent, InvalidRefreshTokenException, UnauthorizedException
+from twitchAPI.type import (
+    AuthScope,
+    ChatEvent,
+    InvalidRefreshTokenException,
+    UnauthorizedException,
+)
 
 
 class twitchBot:
@@ -50,6 +60,15 @@ class twitchBot:
         self.chat: Chat | None = None
         self.user_id: str | None = None
         self.username: str | None = None
+        self.messageListener: Callable | None = None # covers on_message
+        self.modActionListener: Callable | None = None # covers bans, unbans, unban requests and warnings
+        self.automodListener: Callable | None = None
+        self.bitsListener: Callable | None = None
+        self.subListener: Callable | None = None # covers gifted and non-gifted subs
+        self.raidListener: Callable | None = None
+        self.adBreakListener: Callable | None = None
+        self.followListener: Callable | None = None
+
 
     async def setup(self):
         self.twitch = await Twitch(self.app_id, self.app_secret)
