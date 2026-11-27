@@ -1,0 +1,193 @@
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from twitchAPI.chat import Chat, ChatMessage, EventData
+from twitchAPI.eventsub.websocket import EventSubWebsocket
+from twitchAPI.helper import first
+from twitchAPI.oauth import UserAuthenticationStorageHelper, refresh_access_token, validate_token
+from twitchAPI.object.eventsub import (
+    AutomodMessageHoldEvent,
+    ChannelAdBreakBeginEvent,
+    ChannelBanEvent,
+    ChannelBitsUseEvent,
+    ChannelFollowEvent,
+    ChannelModerateEvent,
+    ChannelRaidEvent,
+    ChannelSubscribeEvent,
+    ChannelSubscriptionGiftEvent,
+    ChannelUnbanEvent,
+    ChannelWarningSendEvent,
+)
+from twitchAPI.twitch import Twitch
+from twitchAPI.type import AuthScope, ChatEvent, InvalidRefreshTokenException, UnauthorizedException
+
+
+class twitchBot:
+    def __init__(self, app_id: str, app_secret: str):
+        self.app_id = app_id
+        self.app_secret = app_secret
+        self.scopes = [
+            AuthScope.MODERATOR_MANAGE_AUTOMOD,
+            AuthScope.BITS_READ,
+            AuthScope.CHANNEL_MODERATE,
+            AuthScope.MODERATOR_READ_WARNINGS,
+            AuthScope.MODERATOR_READ_FOLLOWERS,
+            AuthScope.CHANNEL_READ_SUBSCRIPTIONS,
+            AuthScope.CHANNEL_READ_ADS,
+            AuthScope.MODERATOR_READ_BLOCKED_TERMS,
+            AuthScope.MODERATOR_READ_CHAT_SETTINGS,
+            AuthScope.MODERATOR_READ_UNBAN_REQUESTS,
+            AuthScope.MODERATOR_READ_BANNED_USERS,
+            AuthScope.MODERATOR_READ_CHAT_MESSAGES,
+            AuthScope.MODERATOR_READ_MODERATORS,
+            AuthScope.MODERATOR_READ_VIPS,
+            AuthScope.CHAT_READ,
+        ]
+
+        self.eventsub: EventSubWebsocket | None = None
+        self.twitch: Twitch | None = None
+        self.chat: Chat | None = None
+        self.user_id: str | None = None
+        self.username: str | None = None
+
+    async def setup(self):
+        self.twitch = await Twitch(self.app_id, self.app_secret)
+        twitch_helper = UserAuthenticationStorageHelper(self.twitch, self.scopes, Path("twitch.json"))
+        await twitch_helper.bind()
+
+        user = await first(self.twitch.get_users())
+        if user is None:
+            raise ValueError("Could not find registered user.")
+        self.user_id = user.id
+        self.username = user.login
+
+        if not self.twitch.get_user_auth_token():
+            raise RuntimeError(f"Twitch instance still has no user token after bind(). Type {type(self.twitch)}.")
+
+        self.eventsub = EventSubWebsocket(self.twitch)
+
+        self.chat = await Chat(self.twitch)
+
+    async def on_message(self, message: ChatMessage):
+        pass
+
+    async def on_ready(self, ready_event: EventData):
+        if self.username is None:
+            raise LookupError("I could not find the person's Username.")
+        print("Bot is ready, joining channels")
+        await ready_event.chat.join_room(self.username)
+        print("Bot has joined the channels")
+
+    async def on_ban(self, ban: ChannelBanEvent):
+        event = ban.event
+        if event.is_permanent:
+            pass  # Do something
+            return
+        if event.ends_at is None:
+            pass
+        # Do something else
+
+    async def on_unban(self, unban: ChannelUnbanEvent):
+        event = unban.event
+        return  # Do something
+
+    async def on_warning(self, warning: ChannelWarningSendEvent):
+        event = warning.event
+        return  # Do something
+
+    async def on_automod_msg_hold(self, msg: AutomodMessageHoldEvent):
+        # do something
+        return
+
+    async def on_channel_bits_used(self, bits: ChannelBitsUseEvent):
+        # do something
+        return
+
+    async def on_follow(self, follow: ChannelFollowEvent):
+        # do something
+        return
+
+    async def on_raid(self, raid: ChannelRaidEvent):
+        # do something
+        return
+
+    async def on_channel_sub(self, sub: ChannelSubscribeEvent):
+        # do something
+        return
+
+    async def on_channel_gift_sub(self, gift_sub: ChannelSubscriptionGiftEvent):
+        # do something
+        return
+
+    async def on_ad_break(self, ad_break: ChannelAdBreakBeginEvent):
+        # do something
+        return
+
+    async def on_moderation_action(self, action: ChannelModerateEvent):
+        # do something
+        return
+
+    async def close_bot(self):
+        if self.eventsub:
+            await self.eventsub.stop()
+        if self.chat:
+            self.chat.stop()
+        if self.twitch:
+            await self.twitch.close()
+
+    async def run(self):
+        try:
+            assert self.chat, "Chat instance is None"
+            assert self.twitch, "Twitch instance is None"
+            assert self.eventsub, "Eventsub instance is None"
+            assert self.user_id, "The user ID is None"
+            assert self.username, "The username is None"
+
+            self.chat.register_event(ChatEvent.READY, self.on_ready)
+            self.chat.register_event(ChatEvent.MESSAGE, self.on_message)
+
+            await self.eventsub.listen_automod_message_hold(self.user_id, self.user_id, self.on_automod_msg_hold)
+            await self.eventsub.listen_channel_bits_use(self.user_id, self.on_channel_bits_used)
+            await self.eventsub.listen_channel_ban(self.user_id, self.on_ban)
+            await self.eventsub.listen_channel_unban(self.user_id, self.on_unban)
+            await self.eventsub.listen_channel_warning_send(self.user_id, self.user_id, self.on_warning)
+            await self.eventsub.listen_channel_follow_v2(self.user_id, self.user_id, self.on_follow)
+            await self.eventsub.listen_channel_raid(self.on_raid, self.user_id)
+            await self.eventsub.listen_channel_subscribe(self.user_id, self.on_channel_sub)
+            await self.eventsub.listen_channel_subscription_gift(self.user_id, self.on_channel_gift_sub)
+            await self.eventsub.listen_channel_ad_break_begin(self.user_id, self.on_ad_break)
+            await self.eventsub.listen_channel_moderate(self.user_id, self.user_id, self.on_moderation_action)
+
+        except Exception as e:
+            raise (e)
+        finally:
+            await self.close_bot()
+
+    async def check_for_missing_tokens(self) -> bool:
+        "If true then a token is missing, else up to date"
+        with open("twitch.json", "r") as f:
+            tokens = json.load(f)
+
+        access = tokens["token"]
+
+        result = await validate_token(access)
+
+        if "scopes" not in result:
+            try:
+                token, refresh = await refresh_access_token(tokens["refresh"], self.app_id, self.app_secret)
+            except (InvalidRefreshTokenException, UnauthorizedException):
+                return True  # needs reauth, so treat as missing
+
+            result = await validate_token(token)
+
+        granted = set(result["scopes"])
+        missing = [s.value for s in self.scopes if s.value not in granted]
+        if missing:
+            return True
+        return False
+
+
+@dataclass()
+class DisplayMessage:
+    content: str
