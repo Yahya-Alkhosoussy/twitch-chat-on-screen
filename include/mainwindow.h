@@ -1,7 +1,13 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
+#include <QColor>
 #include <QMainWindow>
+#include <QQueue>
+#include <QThread>
+#include <qmediaplayer.h>
+#include <QAudioOutput>
+#include "ChatWorker.h"
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
