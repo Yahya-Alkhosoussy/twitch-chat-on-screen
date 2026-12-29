@@ -47,6 +47,9 @@ public:
     QString getModActionColourName();
     bool getInteractible();
     void playPreview();
+    void previewMessage();
+    void previewImportantMessage();
+    void previewModActionMessage();
 
 private:
     Ui::preferences *ui;
