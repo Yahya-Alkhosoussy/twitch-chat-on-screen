@@ -11,6 +11,7 @@
 #include <QAudioOutput>
 #include <QNetworkAccessManager>
 #include <QHash>
+#include <QSizeGrip>
 
 enum MESSAGE_TYPES {
     STANDARD,
@@ -34,6 +35,7 @@ public:
     ~MainWindow() override;
 
     void playNotificationSound(int audioLevel);
+    void previewMessage(MESSAGE_TYPES type, int r, int g, int b, int a, QString color);
 
 #ifdef Q_OS_WIN
     void applyClickThroughNative(bool clickThrough);
@@ -49,10 +51,16 @@ private:
     QColor important_color;
     QColor mod_action_color;
     
+    QSizeGrip* m_sizeGrip = nullptr;
+
     struct RGBA {
         int rValue, gValue, bValue, aValue;
         RGBA(int r, int g, int b, int a) : rValue(r), gValue(g), bValue(b), aValue(a) {};
     };
+
+    RGBA normal_background = RGBA(0, 0, 255, 80);
+    RGBA important_background = RGBA(0, 255, 0, 80);
+    RGBA mod_action_background = RGBA(255, 0, 0, 80);
 
     QThread worker_thread;
     ChatWorker* worker = nullptr;
@@ -67,8 +75,8 @@ private:
     void renderImages(QLabel* label, const QString& html, const QStringList& urls, const QString& content);
 
 
-    void addMessage(const QString& text, MESSAGE_TYPES type, QStringList urls, int s);
-    void applySettingsChanges(int fontSize, QColor colour, QColor importantColour, QColor modActionColour, bool transparent, RGBA backgroundColor, int audioValue, bool interactible);
+    void addMessage(const QString& text, MESSAGE_TYPES type, QStringList urls, int s, bool preview = false, int r = 0, int g = 0, int b = 0, int a = 0, QString color = QString());
+    void applySettingsChanges(int fontSize, QColor colour, QColor importantColour, QColor modActionColour, bool transparent, RGBA backgroundColor, RGBA importantBackgroundColor, RGBA modActionBackgroundColor, int audioValue, bool interactible);
     void stopWorkerGracefully();
 
     template<class T>
