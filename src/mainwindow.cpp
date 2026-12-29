@@ -28,6 +28,7 @@
 
 #include <windows.h>
 #include <windowsx.h>
+#include <dwmapi.h>
 
 void MainWindow::applyClickThroughNative(bool clickThrough) {
     HWND hwnd = reinterpret_cast<HWND>(winId());
@@ -112,9 +113,11 @@ MainWindow::MainWindow(QWidget *parent)
 
             int audioValue = dialog.getAudioValue();
             RGBA backgroundColour(rValue, gValue, bValue, aValue);
+            RGBA importantBackgroundColour(importantRValue, importantGValue, importantBValue, importantAValue);
+            RGBA modActionBackgroundColour(modActionRValue, modActionGValue, modActionBValue, modActionAValue);
             bool interactible = dialog.getInteractible();
 
-            applySettingsChanges(size, color, important_color, mod_action_color, transparent, backgroundColour, audioValue, interactible);
+            applySettingsChanges(size, color, important_color, mod_action_color, transparent, backgroundColour, importantBackgroundColour, modActionBackgroundColour, audioValue, interactible);
 
             QSettings settings;
             settings.setValue("preferences/fontSize", QVariant::fromValue(size));
@@ -176,10 +179,14 @@ MainWindow::MainWindow(QWidget *parent)
         [](QMediaPlayer::Error, const QString& error) {
             qWarning() << "Audio error:" << error;
         });
-    qDebug() << "Sound file found:"
-        << QFile::exists(":/ping/sounds/universfield-message-ping-351298.wav");
 
-    applySettingsChanges(size, color, importantColor, modActionColor, transparent, backgroundColor, audioValue, interactible);
+    m_sizeGrip = new QSizeGrip(this);
+    m_sizeGrip->setFixedSize(20, 20);
+    m_sizeGrip->setStyleSheet("background: rgba(255, 255, 255, 80);"); // make the corner visibility
+    ui->centralwidget->layout()->addWidget(m_sizeGrip);
+    ui->centralwidget->layout()->setAlignment(m_sizeGrip, Qt::AlignRight | Qt::AlignBottom);
+
+    applySettingsChanges(size, color, importantColor, modActionColor, transparent, backgroundColor, importantBackgroundColor, modActionBackgroundColor, audioValue, interactible);
 
     QScreen* screen = QGuiApplication::primaryScreen();
     QRect available = screen->availableGeometry();
@@ -187,6 +194,7 @@ MainWindow::MainWindow(QWidget *parent)
     move(x(), available.top());
 
     ui->scrollArea_messages->viewport()->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+
 
     try {
         qRegisterMetaType<ModActionMessage>("ModActionMessage");
@@ -273,25 +281,65 @@ void MainWindow::renderImages(QLabel* label, const QString& html, const QStringL
     }
 }
 
-void MainWindow::addMessage(const QString& text, MESSAGE_TYPES type, QStringList urls, int s) {
+void MainWindow::addMessage(const QString& text, MESSAGE_TYPES type, QStringList urls, int s, bool preview, int r, int g, int b, int a, QString color) {
+    // r g b a and color only have a value if it is being previewed, so if it is, ignore the switch statement entirely.
 
     QString style;
 
-    switch (type) {
+    if (!preview) { // these are the preview variables
+        switch (type) {
 
-    case MESSAGE_TYPES::STANDARD:
-        style = QString("background: rgba(0, 0, 0, 80); padding: 8px; border-radius: 6px; margin: 2px; color: %1;").arg(current_color.name());
-        break;
-    case MESSAGE_TYPES::IMPORTANT:
-        style = QString("background: rgba(0, 255, 0, 80); padding: 8px; border-radius: 6px; margin: 2px; color: %1;").arg(important_color.name());
-        break;
-    case MESSAGE_TYPES::MOD:
-        style = QString("background: rgba(255, 0, 0, 80); padding: 8px; border-radius: 6px; margin: 2px; color: %1; font-weight: bold;").arg(mod_action_color.name());
-        break;
+        case MESSAGE_TYPES::STANDARD:
+            style = QString("background: rgba(%2, %3, %4, %5); padding: 8px; border-radius: 6px; margin: 2px; color: %1;").arg(
+                current_color.name(),
+                std::to_string(normal_background.rValue),
+                std::to_string(normal_background.gValue),
+                std::to_string(normal_background.bValue),
+                std::to_string(normal_background.aValue)
+            );
+            break;
+        case MESSAGE_TYPES::IMPORTANT:
+            style = QString("background: rgba(%2, %3, %4, %5); padding: 8px; border-radius: 6px; margin: 2px; color: %1;").arg(
+                important_color.name(),
+                std::to_string(important_background.rValue),
+                std::to_string(important_background.gValue),
+                std::to_string(important_background.bValue),
+                std::to_string(important_background.aValue)
+            );
+            break;
+        case MESSAGE_TYPES::MOD:
+            style = QString("background: rgba(%2, %3, %4, %5); padding: 8px; border-radius: 6px; margin: 2px; color: %1; font-weight: bold;").arg(
+                mod_action_color.name(),
+                std::to_string(mod_action_background.rValue),
+                std::to_string(mod_action_background.gValue),
+                std::to_string(mod_action_background.bValue),
+                std::to_string(mod_action_background.aValue)
+            );
+            break;
+        }
+    }
+    else {
+
+        if (type == MESSAGE_TYPES::MOD)
+            style = QString("background: rgba(%2, %3, %4, %5); padding: 8px; border-radius: 6px; margin: 2px; color: %1; font-weight: bold;").arg(
+                color,
+                std::to_string(r),
+                std::to_string(g),
+                std::to_string(b),
+                std::to_string(a)
+            );
+        else
+            style = QString("background: rgba(%2, %3, %4, %5); padding: 8px; border-radius: 6px; margin: 2px; color: %1;").arg(
+                color,
+                std::to_string(r),
+                std::to_string(g),
+                std::to_string(b),
+                std::to_string(a)
+            );
     }
     auto* label = new QLabel(text, ui->layout_messages);
     label->setWordWrap(true);
-    label->setMaximumWidth(420);
+    label->setMaximumWidth(800);
     label->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
     label->setStyleSheet(style);
     label->setFont(current_font);
@@ -325,13 +373,31 @@ void MainWindow::addMessage(const QString& text, MESSAGE_TYPES type, QStringList
         bar->setValue(bar->maximum());
     });
 
+    m_notificationPlayer->setPosition(0);
+    m_notificationPlayer->play();
+
     QTimer::singleShot(s * 1000, this, [this, label]() {
         ui->verticalLayout_messages->removeWidget(label);
         label->deleteLater();
         });
 }
 
-void MainWindow::applySettingsChanges(int fontSize, QColor colour, QColor importantColour, QColor modActionColour, bool transparent, RGBA backgroundColor, int audioValue, bool interactible) {
+void MainWindow::applySettingsChanges(int fontSize, QColor colour, QColor importantColour, QColor modActionColour, bool transparent, RGBA backgroundColor, RGBA importantBackgroundColor, RGBA modActionBackgroundColor, int audioValue, bool interactible) {
+
+    ui->scrollArea_messages->setStyleSheet(QString(
+        "QScrollArea { background: transparent; border: %1; }"
+        "QScrollArea > QWidget > QWidget { background: transparent; }")
+        .arg(interactible ? "1px solid gray" : "none"));
+    m_sizeGrip->setVisible(interactible);
+
+#ifdef Q_OS_WIN
+    HWND hwnd = reinterpret_cast<HWND>(winId());
+    COLORREF border = interactible ? 0xFFFFFFFF : 0xFFFFFFFE; // default : none
+    DwmSetWindowAttribute(hwnd, 34 /* border colour */, &border, sizeof(border));
+    int corners = interactible ? 0 : 1;                       // default : square
+    DwmSetWindowAttribute(hwnd, 33 /* corner style */, &corners, sizeof(corners));
+#endif
+
     QFont font;
     font.setPointSize(fontSize);
 
@@ -352,19 +418,51 @@ void MainWindow::applySettingsChanges(int fontSize, QColor colour, QColor import
         if (widget) {
             oldStyle = widget->styleSheet();
 
-            if (oldStyle.contains("background: rgba(0, 255, 0, 80);", Qt::CaseInsensitive)) { // the message is important, change text colour but not background
-                colourStyle = "background: rgba(0, 255, 0, 80);" + QString("padding: 8px; border-radius: 6px; margin: 2px; color: %1;").arg(importantColour.name());
+            if (oldStyle.contains(
+                    QString("background: rgba(%1, %2, %3, %4);").arg(
+                        std::to_string(important_background.rValue),
+                        std::to_string(important_background.gValue),
+                        std::to_string(important_background.bValue),
+                        std::to_string(important_background.aValue)
+                    ), Qt::CaseInsensitive
+                )
+            ) { // the message is important, change text colour but not background
+                colourStyle = QString("background: rgba(%2, %3, %4, %5); padding: 8px; border-radius: 6px; margin: 2px; color: %1;").arg(
+                    importantColour.name(),
+                    std::to_string(importantBackgroundColor.rValue),
+                    std::to_string(importantBackgroundColor.gValue),
+                    std::to_string(importantBackgroundColor.bValue),
+                    std::to_string(importantBackgroundColor.aValue)
+                );
             }
-            else if (oldStyle.contains("background: rgba(255, 0, 0, 80);", Qt::CaseInsensitive)) { // mod action, don't change
-                colourStyle = "background: rgba(255, 0, 0, 80);" + QString("padding: 8px; border-radius: 6px; margin: 2px; color: %1; font-weight: bold;").arg(modActionColour.name());
+            else if (
+                oldStyle.contains(
+                    QString("background: rgba(%1, %2, %3, %4);").arg(
+                        std::to_string(mod_action_background.rValue),
+                        std::to_string(mod_action_background.gValue),
+                        std::to_string(mod_action_background.bValue),
+                        std::to_string(mod_action_background.aValue)
+                    ),
+                    Qt::CaseInsensitive
+                )
+            ) { // mod action, don't change
+                colourStyle = QString("background: rgba(%2, %3, %4, %5); padding: 8px; border-radius: 6px; margin: 2px; color: %1; font-weight: bold;").arg(
+                    modActionColour.name(),
+                    std::to_string(modActionBackgroundColor.rValue),
+                    std::to_string(modActionBackgroundColor.gValue),
+                    std::to_string(modActionBackgroundColor.bValue),
+                    std::to_string(modActionBackgroundColor.aValue)
+                );
             }
-
-            qDebug() << "Colour style: " << colourStyle;
 
             widget->setFont(font);
             widget->setStyleSheet(colourStyle);
         }
     }
+
+    normal_background = backgroundColor;
+    important_background = importantBackgroundColor;
+    mod_action_background = modActionBackgroundColor;
 
     // Toggle transparent
     if (transparent) {
@@ -416,4 +514,8 @@ void MainWindow::playNotificationSound(int audioLevel) {
 
 void MainWindow::onErrorOccured(QString error) {
     qWarning() << "An error occurred while getting chats from twitch: " << error;
+}
+
+void MainWindow::previewMessage(MESSAGE_TYPES type, int r, int g, int b, int a, QString color) {
+    addMessage("This is a test message", type, QStringList(""), messageLifeTime, true, r, g, b, a, color);
 }
