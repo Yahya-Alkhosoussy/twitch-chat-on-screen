@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/ping">
+        <file>sounds/universfield-message-ping-351298.wav</file>
+    </qresource>
+</RCC>
