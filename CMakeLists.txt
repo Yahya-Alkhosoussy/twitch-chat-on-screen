@@ -47,6 +47,8 @@ if(APPLE)
 endif()
  
 if(WIN32)
+    target_link_libraries(twitch-chat-on-screen PRIVATE dwmapi)
+
     execute_process(
         COMMAND "${Python3_EXECUTABLE}" -c "import sys; print(sys.base_prefix)"
         OUTPUT_VARIABLE PYTHON_BASE_PREFIX
