@@ -100,6 +100,12 @@ QString pythonRoot = QDir(appDir).filePath("../venv");
 
         py::module_ twitch_api = py::module_::import("twitch_api");
 
+        std::string app_id = std::getenv("TWITCH_BOT_ID");
+        std::string app_secret = std::getenv("TWITCH_BOT_SECRET");
+        py::object bot = twitch_api.attr("twitchBot")(app_id, app_secret);
+
+        py::module_ asyncio = py::module_::import("asyncio");
+
         std::filesystem::path token_path = "twitch.json";
         if (!std::filesystem::exists(token_path)) {
             QMessageBox::StandardButton reply = QMessageBox::question(
@@ -118,7 +124,9 @@ QString pythonRoot = QDir(appDir).filePath("../venv");
         }
         else {
 
-            bool is_missing_tokens = twitch_api.attr("check_for_missing_tokens")().cast<bool>(); // can only check if json exists
+            auto is_missing_tokens_coro = bot.attr("check_for_missing_tokens")(); // can only check if json exists
+            bool is_missing_tokens = asyncio.attr("run")(is_missing_tokens_coro).cast<bool>();
+
             if (is_missing_tokens) {
                 QMessageBox::StandardButton reply = QMessageBox::question(
                     nullptr,
@@ -134,31 +142,17 @@ QString pythonRoot = QDir(appDir).filePath("../venv");
                 }
             }
         }
-
-        try {
-            std::string app_id = std::getenv("TWITCH_BOT_ID");
-            std::string app_secret = std::getenv("TWITCH_BOT_SECRET");
-            py::object bot = twitch_api.attr("twitchBot")(app_id, app_secret);
-            auto coro_obj = bot.attr("setup")();
-            
-            py::module_ asyncio = py::module_::import("asyncio");
-            asyncio.attr("run")(coro_obj);
-        }
-        catch (const py::error_already_set& err) {
-            QMessageBox::critical(
-                nullptr, "Authentication Failed",
-                QString("Could not authenticate with twitch:\n%1").arg(err.what())
-            );
-
-            return 1;
-        }
     }
     catch (py::error_already_set& e) {
         qDebug() << "Got an error from python! Error: " << e.what();
         return 1;
     }
 
+    py::gil_scoped_release release;
+
     MainWindow w;
     w.show();
+
+
     return QCoreApplication::exec();
 }
