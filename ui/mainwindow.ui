@@ -13,31 +13,40 @@
   <property name="windowTitle">
    <string>MainWindow</string>
   </property>
-  <widget class="QWidget" name="centralwidget">
-   <widget class="QScrollArea" name="scrollArea_messages">
-    <property name="geometry">
-     <rect>
-      <x>19</x>
-      <y>19</y>
-      <width>721</width>
-      <height>531</height>
-     </rect>
-    </property>
-    <property name="widgetResizable">
-     <bool>true</bool>
-    </property>
-    <widget class="QWidget" name="layout_messages">
-     <property name="geometry">
-      <rect>
-       <x>0</x>
-       <y>0</y>
-       <width>719</width>
-       <height>529</height>
-      </rect>
-     </property>
-    </widget>
-   </widget>
-  </widget>
+<widget class="QWidget" name="centralwidget">
+	<layout class="QVBoxLayout" name="verticalLayout">
+		<item>
+			<widget class="QScrollArea" name="scrollArea_messages">
+				<property name="styleSheet">
+					<string notr="true">QScrollArea, QScrollArea &gt; QWidget &gt; QWidget { background: transparent; }</string>
+				</property>
+				<property name="widgetResizable">
+					<bool>true</bool>
+				</property>
+				<widget class="QWidget" name="layout_messages">
+					<property name="styleSheet">
+						<string notr="true">background: transparent;</string>
+					</property>
+					<layout class="QVBoxLayout" name="verticalLayout_messages">
+						<item>
+							<spacer name="verticalSpacer_messages">
+								<property name="orientation">
+									<enum>Qt::Orientation::Vertical</enum>
+								</property>
+								<property name="sizeHint" stdset="0">
+									<size>
+										<width>20</width>
+										<height>40</height>
+									</size>
+								</property>
+							</spacer>
+						</item>
+					</layout>
+				</widget>
+			</widget>
+		</item>
+	</layout>
+</widget>
   <widget class="QMenuBar" name="menubar">
    <property name="geometry">
     <rect>
